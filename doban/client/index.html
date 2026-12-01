@@ -182,10 +182,10 @@
 <div class="wrap" id="app"></div>
 <script>
 // 백엔드: Supabase RPC. URL/키 바뀌면 이 두 줄만 교체
-var SB_URL = 'https://bgkdkfmdndhqgfdygmfm.supabase.co';
-var SB_KEY = 'sb_publishable_KxsYIOy5d4i7TR5PVBExLg_8UvNz6v9';
+var SB_URL = 'https://zcjvriedzememkiltqfa.supabase.co';
+var SB_KEY = 'sb_publishable_SO-lgjYaOLEbgtHs5Cy5Jg_NZKpoWkj';
 function sbRpc(fn, args){
-  return fetch(SB_URL+'/rest/v1/rpc/'+fn, { method:'POST',
+  return fetch(SB_URL+'/rest/v1/rpc/mkt_'+fn, { method:'POST',
     headers:{ 'apikey':SB_KEY, 'Authorization':'Bearer '+SB_KEY, 'Content-Type':'application/json' },
     body: JSON.stringify(args||{}) }).then(function(r){ return r.json(); });
 }
@@ -467,7 +467,7 @@ function saveVMemo(id, val){
 }
 
 // ── 서류(계약서 탭): 사업자등록증·영업신고증·통장사본 업로드 (관리자와 공유) ──
-var CDOC_BUCKET='docs';
+var CDOC_BUCKET='mkt-docs';
 function cDocExt(name){ var m=/\.([a-zA-Z0-9]+)$/.exec(name||''); return m?m[1].toLowerCase():'dat'; }
 function cDocRow(label, field){
   var path=(data&&data[field])||'', fname=path?path.split('/').pop():'';
@@ -535,7 +535,7 @@ function cUploadDoc(field, inp){
 // 열람·삭제는 Edge Function 'doc' 을 거친다 (storage 에서 anon 읽기를 뺐기 때문).
 // 공유코드를 보내면 함수가 "이 매장 폴더가 맞는지" 확인하고 서명 URL 을 내준다.
 function cDocFn(action, path){
-  return fetch(SB_URL+'/functions/v1/doc', {
+  return fetch(SB_URL+'/functions/v1/mkt-doc', {
     method:'POST', headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'},
     body:JSON.stringify({action:action, kind:'client', auth:CODE, path:path})
   }).then(function(r){ return r.json().then(function(j){

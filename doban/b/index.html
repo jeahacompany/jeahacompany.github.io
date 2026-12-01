@@ -66,8 +66,8 @@
 <div class="toast" id="toast"></div>
 
 <script>
-var SB_URL='https://bgkdkfmdndhqgfdygmfm.supabase.co';
-var SB_KEY='sb_publishable_KxsYIOy5d4i7TR5PVBExLg_8UvNz6v9';
+var SB_URL='https://zcjvriedzememkiltqfa.supabase.co';
+var SB_KEY='sb_publishable_SO-lgjYaOLEbgtHs5Cy5Jg_NZKpoWkj';
 var S = new URLSearchParams(location.search).get('s') || '';
 var STORE = (new URLSearchParams(location.search).get('n') || '').replace(/_/g,' ').trim(); // 링크에 실린 업체명(표시용)
 var NICK = '', DATA = null;
@@ -81,7 +81,7 @@ function api(body){
   if(body.blogClaim){ fn='blog_claim'; args={ p_code:body.blogClaim.s, p_nick:body.blogClaim.nick }; }
   else if(body.blogSave){ fn='blog_save'; args={ p_code:body.blogSave.s, p_nick:body.blogSave.nick, p_fields:body.blogSave.fields }; }
   else return Promise.reject(new Error('unknown'));
-  return fetch(SB_URL+'/rest/v1/rpc/'+fn, { method:'POST',
+  return fetch(SB_URL+'/rest/v1/rpc/mkt_'+fn, { method:'POST',
     headers:{ 'apikey':SB_KEY, 'Authorization':'Bearer '+SB_KEY, 'Content-Type':'application/json' },
     body: JSON.stringify(args) }).then(function(r){ return r.json(); });
 }

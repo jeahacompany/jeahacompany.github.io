@@ -73,9 +73,9 @@
 <div class="wrap" id="app"></div>
 <div class="saved" id="saved">✓ 저장됨</div>
 <script>
-var SB_URL='https://bgkdkfmdndhqgfdygmfm.supabase.co';
-var SB_KEY='sb_publishable_KxsYIOy5d4i7TR5PVBExLg_8UvNz6v9';
-var BUCKET='docs';
+var SB_URL='https://zcjvriedzememkiltqfa.supabase.co';
+var SB_KEY='sb_publishable_SO-lgjYaOLEbgtHs5Cy5Jg_NZKpoWkj';
+var BUCKET='mkt-docs';
 var CODE=(new URLSearchParams(location.search)).get('c')||'';
 var D=null;
 var BIZOPEN=false;   // 세금계산서 사업자 카드 — 기본 접힘, 눌러야 펴짐
@@ -93,7 +93,7 @@ function copyCompany(){
   else prompt('복사하세요',t);
 }
 function sbRpc(fn,args){
-  return fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',
+  return fetch(SB_URL+'/rest/v1/rpc/mkt_'+fn,{method:'POST',
     headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'},
     body:JSON.stringify(args||{})}).then(function(r){ return r.json(); });
 }
@@ -126,7 +126,7 @@ function upload(field, inp){
 // 열람·삭제는 Edge Function 'doc' 을 거친다 (storage 에서 anon 읽기를 뺐기 때문).
 // 본인 링크 코드를 보내면 함수가 "본인 폴더가 맞는지" 확인하고 서명 URL 을 내준다.
 function docFn(action, path){
-  return fetch(SB_URL+'/functions/v1/doc',{method:'POST',
+  return fetch(SB_URL+'/functions/v1/mkt-doc',{method:'POST',
     headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'},
     body:JSON.stringify({action:action, kind:'vendor', auth:CODE, path:path})})
    .then(function(r){ return r.json().then(function(j){

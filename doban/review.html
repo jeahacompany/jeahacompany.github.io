@@ -81,8 +81,8 @@
   <p class="note">네이버 플레이스 공개 데이터 기준 · 도반글로벌 리뷰 모니터링</p>
 </div>
 <script>
-const URL_RPC = "https://bgkdkfmdndhqgfdygmfm.supabase.co/rest/v1/rpc/review_feed_code";
-const KEY = "sb_publishable_KxsYIOy5d4i7TR5PVBExLg_8UvNz6v9";
+const URL_RPC = "https://zcjvriedzememkiltqfa.supabase.co/rest/v1/rpc/mkt_review_feed_code";
+const KEY = "sb_publishable_SO-lgjYaOLEbgtHs5Cy5Jg_NZKpoWkj";
 const p2 = n => String(n).padStart(2,"0");
 const WD = ["일","월","화","수","목","금","토"];
 function fmtDay(iso){ const d=new Date(iso); return (d.getMonth()+1)+"/"+d.getDate()+"("+WD[d.getDay()]+")"; }
@@ -157,7 +157,7 @@ async function load() {
 async function renderHistory(code) {
   let dg = null;
   try {
-    const r = await fetch("https://bgkdkfmdndhqgfdygmfm.supabase.co/rest/v1/rpc/review_digest_code", {
+    const r = await fetch("https://zcjvriedzememkiltqfa.supabase.co/rest/v1/rpc/mkt_review_digest_code", {
       method:"POST", headers:{ apikey:KEY, "Content-Type":"application/json" },
       body: JSON.stringify({ p_code: code }) });
     if (r.ok) dg = await r.json();
