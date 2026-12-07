@@ -221,6 +221,14 @@
   .task-row .item small { display:block; color:#aaa; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .task-row .who { font-size:13px; color:#666; width:64px; min-width:64px; text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .task-row .who.none { color:#c92a2a; }
+  .task-row .who-sel { font-size:12.5px; color:#444; width:86px; min-width:86px; border:1px solid #e1e4e8; border-radius:7px; padding:3px 4px; background:#fff; }
+  .task-row .who-sel.none { color:#c92a2a; border-color:#ffc9c9; background:#fff5f5; }
+  .asg-box { background:#fff; border:1px solid #ffd8a8; border-left:4px solid #e8590c; border-radius:10px; padding:10px 12px; margin:10px 0; }
+  .asg-h { display:flex; flex-wrap:wrap; gap:4px 10px; align-items:baseline; margin-bottom:6px; } .asg-h span { font-size:12px; color:#888; }
+  .asg-row { display:flex; align-items:center; gap:10px; padding:6px 0; border-top:1px solid #f1f3f5; }
+  .asg-st { font-weight:700; min-width:110px; } .asg-it { flex:1; font-size:12.5px; color:#666; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .asg-sel { width:auto !important; flex:0 0 auto; font-size:13px; border:1px solid #e8590c; color:#e8590c; border-radius:7px; padding:4px 6px; background:#fff; }
+  @media (max-width:760px){ .asg-row{flex-wrap:wrap} .asg-it{flex-basis:100%; order:3} }
   table { width:100%; background:#fff; border-radius:12px; overflow:hidden; border-collapse:collapse; box-shadow:0 1px 3px rgba(0,0,0,.06); }
   th, td { padding:11px 12px; text-align:left; font-size:14px; border-bottom:1px solid #f0f0f0; }
   th { background:#fafafa; font-size:12px; color:#888; }
@@ -331,6 +339,7 @@
   .seed-type { margin-bottom:18px; }
   .seed-th { font-size:15px; font-weight:800; color:#222; padding:4px 0; border-bottom:2px solid #f0f0f0; margin-bottom:8px; }
   .seed-th span { color:#e8590c; font-size:12px; margin-left:6px; font-weight:700; }
+  .seed-clean { margin-left:10px; font-size:11.5px; font-weight:600; color:#868e96; background:#f8f9fa; border:1px solid #dee2e6; border-radius:7px; padding:2px 9px; cursor:pointer; vertical-align:middle; } .seed-clean:hover { color:#c92a2a; border-color:#ffc9c9; background:#fff5f5; }
   .seed-sort { display:flex; align-items:center; gap:6px; font-size:12px; color:#888; margin:0 0 10px; }
   .seed-sort .ssort { font-size:12px; font-weight:700; color:#777; background:#f3f3f3; border:1px solid #e3e3e3; border-radius:14px; padding:4px 12px; cursor:pointer; }
   .seed-sort .ssort.on { color:#fff; background:#e8590c; border-color:#e8590c; }
@@ -791,6 +800,7 @@
   <div id="taskView" style="display:none">
     <div class="cards" id="taskcards"></div>
     <div class="chips" id="taskchips"></div>
+    <div id="taskBulk"></div>
     <div id="taskList"></div>
   </div>
 
@@ -3177,6 +3187,7 @@ function renderTaskView() {
   }).join('');
 
   var flt = all.filter(function(t){ return ASSIGNEE==='전체' || (t.담당자||'미배정')===ASSIGNEE; });
+  document.getElementById('taskBulk').innerHTML = assignPanelHTML(all);
   var order = ['진행중','대기','완료']; // 급한 것 위로
   document.getElementById('taskList').innerHTML = order.map(function (st) {
     var rows = flt.filter(function(t){return t.상태===st;});
@@ -3185,7 +3196,9 @@ function renderTaskView() {
     return '<div class="task-sec">' +
       '<h3 class="task-sec-h" onclick="toggleTask(\''+st+'\')">'+(open?'▼':'▶')+' '+st+' <span class="cnt">'+rows.length+'</span></h3>' +
       (open ? rows.map(function (t) {
-        var who = t.담당자 ? '<span class="who">'+esc(t.담당자)+'</span>' : '<span class="who none">미배정</span>';
+        var who = '<select class="who-sel'+(t.담당자?'':' none')+'" onclick="event.stopPropagation()" onchange="assignTasks([\''+t.ID+'\'],this.value)" title="담당자 바꾸기">'+
+          '<option value="">미배정</option>'+staffNames().map(function(n){ return '<option'+(t.담당자===n?' selected':'')+'>'+esc(n)+'</option>'; }).join('')+
+          (t.담당자 && staffNames().indexOf(t.담당자)<0 ? '<option selected>'+esc(t.담당자)+'</option>' : '')+'</select>';
         var sub = t.세부내용 || (t.차수>1 ? (t.견적명||(t.차수+'차')) : '');
         return '<div class="task-row" onclick="openClient(\''+t.광고주ID+'\')" title="'+esc(t.품목+(t.세부내용?' — '+t.세부내용:''))+'">' +
           '<span class="store" title="'+esc(storeName(t.광고주ID))+'">'+esc(storeName(t.광고주ID))+'</span>' +
@@ -3194,6 +3207,38 @@ function renderTaskView() {
           '<button class="task-st st-'+esc(t.상태)+'" onclick="event.stopPropagation();cycleTask(\''+t.ID+'\',\''+esc(t.상태)+'\')" title="눌러서 대기→진행중→완료 순환">'+esc(t.상태)+'</button></div>';
       }).join('') : '') + '</div>';
   }).join('') || '<div style="text-align:center;color:#aaa;padding:30px">작업이 없습니다</div>';
+}
+// ─── 담당자 한 번에 배정 — 매장 단위로 안 끝난 미배정 작업을 한 사람에게 ───
+function staffNames(){ return (DB.직원||[]).map(function(u){ return String(u.이름||'').trim(); }).filter(Boolean); }
+function assignPanelHTML(all){
+  var un=all.filter(function(t){ return !t.담당자 && t.상태!=='완료'; });
+  if(!un.length) return '';
+  var by={}; un.forEach(function(t){ (by[t.광고주ID]=by[t.광고주ID]||[]).push(t); });
+  var ids=Object.keys(by).sort(function(a,b){ return by[b].length-by[a].length; });
+  var opts='<option value="">담당자 고르기</option>'+staffNames().map(function(n){ return '<option>'+esc(n)+'</option>'; }).join('');
+  return '<div class="asg-box"><div class="asg-h"><b>담당자 안 정해진 작업 '+un.length+'건</b>'+
+    '<span>매장마다 담당자를 고르면 그 매장의 안 끝난 미배정 작업이 한 번에 배정돼요. 하나씩 바꾸려면 아래 줄 오른쪽 칸에서 고르세요.</span></div>'+
+    ids.map(function(cid){ var ts=by[cid];
+      return '<div class="asg-row"><span class="asg-st">'+esc(storeName(cid))+'</span>'+
+        '<span class="asg-it" title="'+esc(ts.map(function(t){return t.품목;}).join(', '))+'">'+ts.length+'건 · '+esc(ts.map(function(t){return t.품목;}).slice(0,3).join(', '))+(ts.length>3?' 외':'')+'</span>'+
+        '<select class="asg-sel" onchange="assignStore(\''+cid+'\',this.value)">'+opts+'</select></div>';
+    }).join('')+'</div>';
+}
+function assignStore(cid, name){
+  if(!name) return;
+  var ids=DB.작업.filter(function(t){ return t.광고주ID===cid && !t.담당자 && t.상태!=='완료'; }).map(function(t){return t.ID;});
+  assignTasks(ids, name);
+}
+function assignTasks(ids, name){
+  if(!ids.length) return;
+  var prev=ids.map(function(id){ var t=DB.작업.filter(function(x){return x.ID===id;})[0]; return {ID:id, 담당자:(t&&t.담당자)||''}; });
+  ids.forEach(function(id){ patchLocal('작업', id, {담당자:name}); });
+  render(); if(CUR) rerender();
+  bg(gs('updateBulk',{탭:'작업', rows:ids.map(function(id){ return {ID:id, 담당자:name}; })}));
+  toastUndo(ids.length+'건 담당자 → '+(name||'미배정'), function(){
+    prev.forEach(function(p){ patchLocal('작업', p.ID, {담당자:p.담당자}); });
+    render(); bg(gs('updateBulk',{탭:'작업', rows:prev})); toast('되돌렸어요');
+  });
 }
 function setTaskStatusVal(id, status){ patchLocal('작업',id,{상태:status,완료일:status==='완료'?todayISO():''}); render(); bg(gs('setTaskStatus',{ID:id,상태:status})); }
 function toggleTask(st){ TASKOPEN[st] = !TASKOPEN[st]; render(); }
@@ -3784,6 +3829,19 @@ function setSeedFee(sid, val){
   rerender();                                  // 계산기 즉시 갱신
   bg(gs('updateSeed',{ID:sid, fee:String(n)}));
 }
+// 빈 칸 = 이름·날짜·URL·대행비·메모가 하나도 없는 줄 (지운/취소된 자리)
+var SEED_FILL_KEYS=['계정명','URL','인스타URL','영수증URL','촬영일정','촬영시간','업로드일정','방문일정','방문시간','fee','비고','진행여부','pay_status','visit_memo'];
+function seedIsEmpty(s){ return SEED_FILL_KEYS.every(function(k){ return String(s[k]==null?'':s[k]).trim()===''; }); }
+function cleanEmptySeeds(cid, type){
+  var vis={}; tasksOf(cid).forEach(function(t){ if(seedTypeOf(t.품목)===type) vis[roundOf(t)]=1; });   // 화면에 보이는 견적(차수)만
+  var rows=(DB.섭외||[]).filter(function(s){ return s.광고주ID===cid && (s.종류||'인플루언서')===type && vis[Number(s.차수)||1] && seedIsEmpty(s); });
+  if(!rows.length) return;
+  if(!confirm(storeName(cid)+' '+type+' 명단에서 빈 칸 '+rows.length+'개를 지울까요?\n(이름·날짜·URL·대행비가 하나도 없는 줄만 지워요. 지운 뒤 바로 되돌릴 수 있어요.)')) return;
+  var saved=rows.map(function(r){ return Object.assign({},r); }), ids=rows.map(function(r){return r.ID;});
+  DB.섭외=DB.섭외.filter(function(s){ return ids.indexOf(s.ID)<0; }); rerender();
+  ids.forEach(function(id){ bg(gs('delete',{탭:'섭외',ID:id})); });
+  toastUndo('빈 칸 '+ids.length+'개 정리됨', function(){ saved.forEach(function(r){ undoSeed(r); }); });
+}
 function seedTableHTML(id, groups){
   var seeds=seedsOf(id);
   return groups.map(function(g){
@@ -3797,7 +3855,9 @@ function seedTableHTML(id, groups){
     rk.sort(function(a,b){return a-b;});
     var visible=rk.reduce(function(acc,r){ return acc.concat(byR[r]||[]); }, []);
     var _named=visible.filter(function(s){ return String(s.계정명||'').trim()!==''; }).length;   // 이름 채워진 수
-    var typeHead='<div class="seed-type"><div class="seed-th">'+g[1]+' '+g[0]+' <span>등록 '+_named+'/'+visible.length+' · 완료 '+visible.filter(seedDone).length+'</span></div>';
+    var _empty=visible.filter(seedIsEmpty).length;   // 아무것도 안 적힌 빈 칸
+    var typeHead='<div class="seed-type"><div class="seed-th">'+g[1]+' '+g[0]+' <span>등록 '+_named+'/'+visible.length+' · 완료 '+visible.filter(seedDone).length+'</span>'+
+      (_empty ? '<button class="seed-clean" onclick="cleanEmptySeeds(\''+id+'\',\''+g[0]+'\')" title="이름·날짜·URL·대행비가 하나도 없는 줄만 지워요 (지운 뒤 되돌리기 가능)">빈 칸 '+_empty+'개 정리</button>' : '')+'</div>';
     if(g[0]==='인플루언서'){
       typeHead += '<div class="seed-sort">정렬'+
         '<button class="ssort'+(SEED_SORT!=='upload'?' on':'')+'" onclick="setSeedSort(\'shoot\')">촬영일정순</button>'+
