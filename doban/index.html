@@ -3674,7 +3674,19 @@ function copyBlogLink(btn,link){ try{ navigator.clipboard.writeText(link).then(f
 function addSeedRow(종류, 차수){ var r=차수||CURROUND;
   var tmp={ID:'tmp'+Date.now(),광고주ID:CUR,종류:종류,계정명:'',상태:'섭외',차수:r,공개:'Y'};
   DB.섭외.push(tmp); SEEDOPEN[종류+'_'+r]=true; rerender(); // 즉시 반영
-  bg(gs('addSeed',{광고주ID:CUR,종류:종류,계정명:'',상태:'섭외',차수:r}).then(function(res){ var row=(DB.섭외||[]).filter(function(s){return s.ID===tmp.ID;})[0]; if(row&&res&&res.ID){ row.ID=res.ID; } }));
+  bg(gs('addSeed',{광고주ID:CUR,종류:종류,계정명:'',상태:'섭외',차수:r}).then(function(res){
+    var row=(DB.섭외||[]).filter(function(s){return s.ID===tmp.ID;})[0];
+    if(row&&res&&res.ID){
+      row.ID=res.ID;
+      // ★ 서버가 진짜 ID를 주기 전에 입력한 값은 임시ID(tmp…)로 들어가 서버엔 저장이 안 된다.
+      //    (계정명·대행비를 빨리 치고 새로고침하면 사라지던 문제) → 진짜 ID로 한 번 더 저장해 유실을 막는다.
+      var flush={ID:res.ID}, dirty=false;
+      ['계정명','fee','단가','상태','진행여부','비고','URL','인스타URL','영수증URL','방문일정','방문시간','방문여부','촬영일정','촬영시간','촬영여부','업로드일정','pay_date','pay_due','pay_status','tax_status','visit_memo'].forEach(function(k){
+        var v=row[k]; if(v!=null && String(v).trim()!=='' && !(k==='상태'&&v==='섭외')){ flush[k]=v; dirty=true; }
+      });
+      if(dirty) return gs('updateSeed',flush);
+    }
+  }));
 }
 var SEEDING=false;
 function syncSeed(id, r){ if(SEEDING) return; SEEDING=true; reconcileRound(id,r).then(load).then(function(){SEEDING=false;}).catch(function(e){SEEDING=false;toast('오류: '+((e&&e.message)||e));}); }
