@@ -53,6 +53,8 @@
   .td-role { flex:0 0 auto; font-size:11px; font-weight:800; border-radius:7px; padding:3px 8px; }
   .r-blog { background:#e7f5ff; color:#1971c2; }
   .r-insta { background:#fff0f6; color:#c2255c; }
+  a.td-go { text-decoration:none; padding:7px 10px; border:1px solid #fcc2d7; } /* 누르면 인스타 프로필로 */
+  a.td-go:active { background:#ffdeeb; }
   .td-nm { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
   .td-day { color:#868e96; font-size:12.5px; margin-left:2px; flex:0 0 auto; }
   .td-link { font-size:12.5px; color:#1971c2; text-decoration:none; margin-left:4px; flex:0 0 auto; font-weight:600; }
@@ -257,7 +259,9 @@ function contentSection(list, only){
       (blog ? '' : line('📤','업로드', upload, up?'':'촬영 후 안내')) +
       line('🔖','상태', '<span style="color:'+st.color+';font-weight:700">'+st.label+'</span>', '');
     var links = '';
-    if(url) links += '<a class="cc-link" href="'+esc(url)+'" target="_blank">🔗 '+(blog?'후기 보기':'콘텐츠 보기')+'</a>';
+    var prof=(!blog && /^https?:\/\//i.test(String(s.프로필||''))) ? String(s.프로필) : '';
+    if(prof) links += '<a class="cc-link" href="'+esc(prof)+'" target="_blank" rel="noopener">📷 인스타 프로필</a>';
+    if(url) links +='<a class="cc-link" href="'+esc(url)+'" target="_blank">🔗 '+(blog?'후기 보기':'콘텐츠 보기')+'</a>';
     if(blog){ var iurl=String(s.인스타URL||'').trim(); if(iurl && iurl!==url){ var isInsta=/instagram\.com/i.test(iurl); links += '<a class="cc-link" href="'+esc(iurl)+'" target="_blank">'+(isInsta?'📱 인스타':'📎 네이버 클립')+'</a>'; } }
     if(s.영수증URL) links += '<a class="cc-link sub" href="'+esc(s.영수증URL)+'" target="_blank">🧾 영수증 리뷰</a>';
     return '<div class="cc'+(up?' done':'')+'">' +
@@ -426,10 +430,12 @@ function todayTabHTML(){
     var tm=blog?s.방문시간:s.촬영시간, d=schD(s);
     var when = d ? esc(d.slice(5))+' ('+cDow(d)+')'+(tm?' '+esc(tm):'') : (tm?esc(tm):'');
     var url=s.URL||s.인스타URL||'';
+    var prof=(!blog && /^https?:\/\//i.test(String(s.프로필||''))) ? String(s.프로필) : ''; // 인플루언서 인스타 프로필 (명부에 주소가 있을 때만)
     var link = url ? '<a class="td-link" href="'+esc(url)+'" target="_blank" onclick="event.stopPropagation()">🔗 후기</a>' : '';
     return '<div class="td-item" onclick="toggleVMemo(\''+id+'\')">'+
         '<span class="td-ic">'+(blog?'🏠':'📷')+'</span>'+
-        '<span class="td-role '+(blog?'r-blog':'r-insta')+'">'+(blog?'블로거':'인스타')+'</span>'+
+        (prof ? '<a class="td-role r-insta td-go" href="'+esc(prof)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="인스타 프로필 열기">인스타 ↗</a>'
+              : '<span class="td-role '+(blog?'r-blog':'r-insta')+'">'+(blog?'블로거':'인스타')+'</span>')+
         '<b class="td-nm">'+esc(s.계정명||'섭외 중')+'</b>'+
         (when?'<span class="td-day">'+when+'</span>':'')+link+
         (vm?'<span class="vm-dot">📝</span>':'')+'<span class="vm-arw">›</span></div>'+
