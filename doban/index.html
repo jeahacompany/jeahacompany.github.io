@@ -3541,7 +3541,22 @@ function editQuoteLine(taskId, field, val){
     upd.수량=수량; upd.단가=단가;
     if(수량 && 단가) upd.금액=vatIncl(수량*단가); // 부가세 포함 저장(음수 단가=할인 허용)
     else upd.금액=0;
-  } else { upd[field]=val; }
+  } else {
+    if(field==='품목'){
+      // 명단이 달린 품목은 이름에서 「인플루언서」「블로그」 글자가 빠지면 명단·예산·점주 화면 연결이 끊긴다.
+      // 내용이 적힌 명단이 있으면 글자를 앞에 붙여 지킨다 (비우면 원래 이름 유지).
+      var oldTy=seedTypeOf(t.품목), r0=roundOf(t), nv=String(val==null?'':val).trim();
+      if(oldTy && !seedTypeOf(nv)){
+        var others=tasksOf(t.광고주ID).some(function(x){ return x.ID!==t.ID && roundOf(x)===r0 && seedTypeOf(x.품목)===oldTy; });
+        var filled=seedsOf(t.광고주ID).some(function(s){ return (Number(s.차수)||1)===r0 && seedTypeNorm(s.종류)===oldTy && !seedIsEmpty(s); });
+        if(!others && filled){
+          val = nv==='' ? t.품목 : oldTy+' '+nv;
+          toast('명단이 달린 품목이라 이름에 「'+oldTy+'」를 남겼어요 (빼면 명단이 안 보여요)');
+        }
+      }
+    }
+    upd[field]=val;
+  }
   var r=roundOf(t);
   patchLocal('작업',taskId,upd); rerender(); // 소계·총계 즉시 반영
   bg(gs('updateTask',upd).then(function(){ return reconcileRound(CUR,r); }).then(function(){ return gs('all'); }).then(function(d){ DB=d; if(CUR) openClient(CUR); }));
@@ -3844,8 +3859,18 @@ function setSeedFee(sid, val){
 // 빈 칸 = 이름·날짜·URL·대행비·메모가 하나도 없는 줄 (지운/취소된 자리)
 var SEED_FILL_KEYS=['계정명','URL','인스타URL','영수증URL','촬영일정','촬영시간','업로드일정','방문일정','방문시간','fee','비고','진행여부','pay_status','visit_memo'];
 function seedIsEmpty(s){ return SEED_FILL_KEYS.every(function(k){ return String(s[k]==null?'':s[k]).trim()===''; }); }
+// 이 종류 명단을 보여 줄 견적(차수).
+//  ① 견적 품목 이름이 그 종류인 차수
+//  ② 품목 이름이 바뀌어 글자가 빠졌어도, 견적은 살아 있고 내용이 적힌 명단이 남아 있는 차수
+//     (12/9 담빛샤브: 품목을 「12월 주단위 업로드 6명」으로 바꾸자 3차 명단이 통째로 안 보였음)
+function seedRoundsOf(id, type){
+  var rk=[], alive={};
+  tasksOf(id).forEach(function(t){ var r=roundOf(t); alive[r]=1; if(seedTypeOf(t.품목)===type && rk.indexOf(r)<0) rk.push(r); });
+  seedsOf(id).forEach(function(s){ var r=Number(s.차수)||1; if((s.종류||'인플루언서')===type && alive[r] && rk.indexOf(r)<0 && !seedIsEmpty(s)) rk.push(r); });
+  return rk.sort(function(a,b){return a-b;});
+}
 function cleanEmptySeeds(cid, type){
-  var vis={}; tasksOf(cid).forEach(function(t){ if(seedTypeOf(t.품목)===type) vis[roundOf(t)]=1; });   // 화면에 보이는 견적(차수)만
+  var vis={}; seedRoundsOf(cid,type).forEach(function(r){ vis[r]=1; });   // 화면에 보이는 견적(차수)만
   var rows=(DB.섭외||[]).filter(function(s){ return s.광고주ID===cid && (s.종류||'인플루언서')===type && vis[Number(s.차수)||1] && seedIsEmpty(s); });
   if(!rows.length) return;
   if(!confirm(storeName(cid)+' '+type+' 명단에서 빈 칸 '+rows.length+'개를 지울까요?\n(이름·날짜·URL·대행비가 하나도 없는 줄만 지워요. 지운 뒤 바로 되돌릴 수 있어요.)')) return;
@@ -3862,9 +3887,8 @@ function seedTableHTML(id, groups){
     // 견적(차수)별로 나눔 — 차수 없는 기존 명단은 1차로
     var byR={}; all.forEach(function(s){ var r=Number(s.차수)||1; (byR[r]=byR[r]||[]).push(s); });
     // 견적에 이 종류 항목이 있는 견적만 노출 — 견적에 없으면 명단도 없음(돈 안 받은 일은 안 함)
-    var rk=[];
-    tasksOf(id).forEach(function(t){ if(seedTypeOf(t.품목)===g[0]){ var r=roundOf(t); if(rk.indexOf(r)<0) rk.push(r); } });
-    rk.sort(function(a,b){return a-b;});
+    //   (단, 품목 이름만 바뀐 경우엔 명단을 숨기지 않는다 → seedRoundsOf)
+    var rk=seedRoundsOf(id, g[0]);
     var visible=rk.reduce(function(acc,r){ return acc.concat(byR[r]||[]); }, []);
     var _named=visible.filter(function(s){ return String(s.계정명||'').trim()!==''; }).length;   // 이름 채워진 수
     var _empty=visible.filter(seedIsEmpty).length;   // 아무것도 안 적힌 빈 칸
@@ -3924,7 +3948,7 @@ function seedTableHTML(id, groups){
             cols.map(function(c){return '<td class="ct-'+c.type+(c.cls?' '+c.cls:'')+'">'+seedCellHTML(s,c)+'</td>';}).join('') +
             '</tr>';
         }).join(''):'<tr><td colspan="'+(cols.length+1)+'" style="text-align:center;color:#bbb;padding:8px">비어있음</td></tr>')+'</tbody></table></div>' +
-        (target!==list.length ? '<button class="add-row fill" onclick="this.disabled=true;this.textContent=\'맞추는 중…\';syncSeed(\''+id+'\','+r+')">🔄 견적수량('+target+'명)과 맞추기</button> ' : '') +
+        (_bt && target!==list.length ? '<button class="add-row fill" onclick="this.disabled=true;this.textContent=\'맞추는 중…\';syncSeed(\''+id+'\','+r+')">🔄 견적수량('+target+'명)과 맞추기</button> ' : '') +
         '<button class="add-row" onclick="addSeedRow(\''+g[0]+'\','+r+')">+ 행 추가</button>' : '') + '</div>';
     }).join('') : '<div style="color:#bbb;padding:10px 2px;font-size:13px">견적에 '+g[0]+' 항목이 없어요 — 견적서 탭에서 추가하면 여기 생겨요</div>';
     return typeHead + linkCard + blocks + '</div>';

@@ -287,9 +287,9 @@ function contentSection(list, only){
   var groups = rounds.map(function(r){
     var arr=byR[r].slice().sort(CMP); // 기본 촬영일정순, 인스타는 업로드일정순 토글 가능
     var up=arr.filter(function(s){return !!s.완료;}).length;
-    var key=(only||'x')+'_'+r, open = ROPEN[key]!==false;
+    var key=(only||'x')+'_'+r, open = (ROPEN[key]===undefined) ? (r===rounds[rounds.length-1]) : !!ROPEN[key]; // 기본은 가장 최근 견적만 펼침, 누른 뒤로는 누른 대로
     var label = nameMap[r] || (r+'차 견적'); // 견적명(점심마케팅 등), 없으면 N차 견적
-    var hdr = '<div class="rgh" onclick="toggleRound(\''+key+'\')"><span class="rgh-ar">'+(open?'▼':'▶')+'</span> '+esc(label)+' <span class="rgh-c">'+up+'/'+arr.length+' 완료</span></div>';
+    var hdr = '<div class="rgh" onclick="toggleRound(\''+key+'\','+(open?'true':'false')+')"><span class="rgh-ar">'+(open?'▼':'▶')+'</span> '+esc(label)+' <span class="rgh-c">'+up+'/'+arr.length+' 완료</span></div>';
     var body = open ? arr.map(card).join('') : ''; // 한 개여도 무조건 토글
     return '<div class="rgroup">'+hdr+body+'</div>';
   }).join('');
@@ -305,11 +305,11 @@ function showTab(n, btn){
   Array.from(document.querySelectorAll('.tabbar button')).forEach(function(b){b.classList.remove('on');});
   btn.classList.add('on'); window.scrollTo(0,0);
 }
-var ROPEN = {}; // 견적(차수) 그룹 펼침 상태 {키:false=접힘}
+var ROPEN = {}; // 견적(차수) 그룹 펼침 상태 {키:true=펼침,false=접힘}. 없으면 기본값(가장 최근 견적만 펼침)
 var CLIENT_SORT = 'shoot'; // 인스타 나열순서: 'shoot'=촬영일정순(기본) / 'upload'=업로드일정순
 function setClientSort(mode){ CLIENT_SORT = (mode==='upload'?'upload':'shoot'); var it=document.getElementById('tab-insta'); if(it) it.innerHTML=contentSection(data.콘텐츠||[], 'insta'); }
-function toggleRound(key){
-  ROPEN[key] = ROPEN[key]===false ? true : false; // 기본 펼침 → 처음 누르면 접힘
+function toggleRound(key, wasOpen){
+  ROPEN[key] = !wasOpen; // 지금 보이는 상태의 반대로
   var it=document.getElementById('tab-insta'); if(it) it.innerHTML=contentSection(data.콘텐츠||[], 'insta');
   var bt=document.getElementById('tab-blog'); if(bt) bt.innerHTML=contentSection(data.콘텐츠||[], 'blog');
 }
